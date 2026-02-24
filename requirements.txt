@@ -1,0 +1,11 @@
+# PDF Document Management System - Dependencies
+# Minimal dependencies for demonstration purposes
+
+# Testing framework (built-in with Python, listed for clarity)
+# unittest - included in Python standard library
+
+# Note: This project uses only standard library modules to minimize dependencies
+# and ensure easy setup. In a production system, you might use:
+# - PyPDF2 or pypdf for actual PDF parsing
+# - pytest for more advanced testing features
+# - security scanning tools like bandit or safety

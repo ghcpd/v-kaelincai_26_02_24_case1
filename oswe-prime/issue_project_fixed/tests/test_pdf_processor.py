@@ -1,8 +1,9 @@
 """
 Test Suite for PDF Processor
 
-These tests demonstrate the path traversal vulnerability in the PDF processor.
-Tests are EXPECTED TO FAIL until the vulnerability is fixed.
+These tests validate that the path traversal vulnerability has been fixed.
+Originally they demonstrated the flaw by failing; after patching they should
+all pass, confirming the output directory enforcement.
 """
 
 import os
@@ -60,7 +61,8 @@ class TestPathTraversalVulnerability(unittest.TestCase):
         Expected: Files should stay within output_dir
         Actual: Files are written to parent directories
         
-        This test SHOULD FAIL, demonstrating the vulnerability.
+        This test used to fail when path traversal was possible. After the
+        fix it should PASS as files must remain inside the output directory.
         """
         # Create malicious PDF with path traversal in attachment filename
         malicious_filename = "../../../sensitive/config.txt"
@@ -115,7 +117,8 @@ class TestPathTraversalVulnerability(unittest.TestCase):
         Expected: All files contained within output directory
         Actual: Files written to multiple unauthorized locations
         
-        This test SHOULD FAIL, demonstrating multiple attack vectors.
+        This test used to fail because attachments could escape. It now
+        should PASS since all writes are constrained.
         """
         # Create another sensitive file in a different location
         another_sensitive = os.path.join(self.test_dir, "secret.key")
@@ -253,7 +256,8 @@ class TestDocumentServiceVulnerability(unittest.TestCase):
         VULNERABILITY: The vulnerability exists even when using the high-level
         service API, making it exploitable in real-world scenarios.
         
-        This test SHOULD FAIL.
+        This test previously failed through the service API. Now it should
+        pass thanks to the corrected attachment extraction logic.
         """
         # Create malicious PDF data
         malicious_pdf_data = {

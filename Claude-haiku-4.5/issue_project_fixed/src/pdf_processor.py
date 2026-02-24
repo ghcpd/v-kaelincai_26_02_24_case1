@@ -4,8 +4,8 @@ PDF Processor Module
 This module handles PDF document processing including metadata extraction
 and attachment extraction. 
 
-WARNING: This implementation contains a deliberate path traversal vulnerability
-for educational purposes.
+Security Update: Path traversal vulnerability has been fixed.
+Filenames are now properly validated and sanitized.
 """
 
 import os
@@ -58,8 +58,8 @@ class PDFProcessor:
     """
     PDF processing service that extracts metadata and attachments.
     
-    VULNERABILITY: The extract_attachments method does not validate
-    filenames, allowing path traversal attacks.
+    FIXED: Path traversal vulnerability has been patched. Filenames are now
+    validated to ensure they cannot escape the intended output directory.
     """
     
     def __init__(self, output_base_dir: str = "output/attachments"):
@@ -87,8 +87,7 @@ class PDFProcessor:
         """
         Extract embedded attachments from PDF document.
         
-        VULNERABILITY: This method directly uses the filename from the PDF
-        without sanitization, allowing path traversal attacks.
+        FIXED: This method now validates filenames to prevent path traversal attacks.
         
         Args:
             pdf_doc: PDFDocument instance
@@ -107,13 +106,41 @@ class PDFProcessor:
         
         os.makedirs(output_dir, exist_ok=True)
         
+        # Get the absolute path of the output directory for validation
+        output_dir_resolved = Path(output_dir).resolve()
+        
         for attachment in pdf_doc.attachments:
-            # VULNERABILITY: Direct path join without validation
-            # Allows filenames like "../../../sensitive.txt" to escape the output directory
-            output_path = os.path.join(output_dir, attachment.filename)
+            # SECURITY FIX 1: Extract only the filename (remove any directory components)
+            # os.path.basename removes all directory separators
+            safe_filename = os.path.basename(attachment.filename)
             
-            # Write the attachment to disk
-            # No checks if the path is outside the intended directory!
+            # SECURITY FIX 2: Handle potential backslash separators that might remain
+            safe_filename = safe_filename.replace('\\', '').replace('/', '')
+            
+            # SECURITY FIX 3: Reject empty filenames (e.g., if filename was only "../")
+            if not safe_filename:
+                safe_filename = "unnamed_attachment"
+            
+            # Construct the output path with the sanitized filename
+            output_path = os.path.join(output_dir, safe_filename)
+            
+            # SECURITY FIX 4: Verify the resolved path is within the intended directory
+            # This is a defense-in-depth check
+            output_path_resolved = Path(output_path).resolve()
+            
+            try:
+                # Try to get the relative path - will raise ValueError if outside
+                output_path_resolved.relative_to(output_dir_resolved)
+                is_safe = True
+            except ValueError:
+                # Path is outside the intended directory - skip this file
+                is_safe = False
+            
+            if not is_safe:
+                # Log or handle the security violation (in production, log this attempt)
+                continue
+            
+            # Write the attachment to disk (only if checks passed)
             os.makedirs(os.path.dirname(output_path), exist_ok=True)
             
             with open(output_path, 'wb') as f:

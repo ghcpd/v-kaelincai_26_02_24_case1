@@ -1,10 +1,10 @@
-# PDF Document Management System - Security Vulnerability Demo (✅ Patched in `issue_project_fixed`)
+# PDF Document Management System - Security Vulnerability Demo
 
 ## Overview
 
-This repo now contains a **patched** implementation that previously demonstrated a **path traversal vulnerability** in PDF attachment extraction functionality. The project still simulates a document management system that processes PDF files and extracts embedded attachments—but with proper path validation.
+This is a **minimal educational project** demonstrating a **path traversal vulnerability** in PDF attachment extraction functionality. The project simulates a document management system that processes PDF files and extracts embedded attachments.
 
-> ℹ️ **NOTE**: The original vulnerable project lives under `issue_project/`. This fixed version is in `issue_project_fixed/`.
+> ⚠️ **WARNING**: This project intentionally contains security vulnerabilities for educational purposes. DO NOT use this code in production systems.
 
 ## Vulnerability Category
 
@@ -90,15 +90,15 @@ python -m unittest discover tests -v
 python tests\test_pdf_processor.py
 ```
 
-### 3. Expected Results (Patched)
+### 3. Expected Results
 
 **Expected Test Results:**
-- ✅ TEST 1: `test_path_traversal_escapes_output_directory` - **PASS** (path traversal blocked)
-- ✅ TEST 2: `test_multiple_path_traversal_attacks` - **PASS** (multiple attack patterns blocked)
-- ✅ TEST 3: `test_normal_filename_works_correctly` - **PASS** (control test still passes)
-- ✅ TEST 4: `test_service_layer_path_traversal` - **PASS** (service layer now safe)
+- ✅ TEST 3: `test_normal_filename_works_correctly` - **PASS** (control test)
+- ❌ TEST 1: `test_path_traversal_escapes_output_directory` - **FAIL** (demonstrates vulnerability)
+- ❌ TEST 2: `test_multiple_path_traversal_attacks` - **FAIL** (demonstrates multiple attack vectors)
+- ❌ TEST 4: `test_service_layer_path_traversal` - **FAIL** (demonstrates vulnerability through service layer)
 
-**Summary**: 4 passed, 0 failed (fix verified)
+**Summary**: 1 passed, 3 failed (as expected - failures prove the vulnerability exists)
 
 ## Understanding the Tests
 

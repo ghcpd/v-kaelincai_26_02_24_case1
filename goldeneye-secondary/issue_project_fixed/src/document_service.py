@@ -70,18 +70,12 @@ class DocumentService:
     def get_attachment_path(self, doc_id: str, attachment_name: str) -> str:
         """
         Get the expected path for an attachment.
-
+        
         Args:
             doc_id: Document identifier
             attachment_name: Name of the attachment
-
+            
         Returns:
-            Full path to attachment (always within `self.output_dir`)
+            Full path to attachment
         """
-        # Reuse the PDFProcessor sanitization to ensure consistency
-        safe_path = self.processor._sanitize_attachment_path(
-            base_dir=self.output_dir,
-            output_subdir=doc_id,
-            filename=attachment_name,
-        )
-        return str(safe_path)
+        return os.path.join(self.output_dir, doc_id, attachment_name)

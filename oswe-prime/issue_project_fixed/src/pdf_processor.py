@@ -4,8 +4,9 @@ PDF Processor Module
 This module handles PDF document processing including metadata extraction
 and attachment extraction. 
 
-WARNING: This implementation contains a deliberate path traversal vulnerability
-for educational purposes.
+NOTE: The original version had a deliberate path traversal vulnerability
+for educational purposes.  In this fixed copy the vulnerability has been
+addressed by sanitizing filenames and enforcing output directory boundaries.
 """
 
 import os
@@ -58,8 +59,9 @@ class PDFProcessor:
     """
     PDF processing service that extracts metadata and attachments.
     
-    VULNERABILITY: The extract_attachments method does not validate
-    filenames, allowing path traversal attacks.
+    This implementation has been hardened against path traversal by
+    sanitizing attachment filenames and ensuring all writes remain
+    within the designated output directory.
     """
     
     def __init__(self, output_base_dir: str = "output/attachments"):
@@ -108,18 +110,32 @@ class PDFProcessor:
         os.makedirs(output_dir, exist_ok=True)
         
         for attachment in pdf_doc.attachments:
-            # VULNERABILITY: Direct path join without validation
-            # Allows filenames like "../../../sensitive.txt" to escape the output directory
-            output_path = os.path.join(output_dir, attachment.filename)
-            
-            # Write the attachment to disk
-            # No checks if the path is outside the intended directory!
-            os.makedirs(os.path.dirname(output_path), exist_ok=True)
-            
-            with open(output_path, 'wb') as f:
+            # SANITIZATION: Normalize and clean the filename to prevent path traversal
+            # Use os.path.basename to strip directory components and reject absolute paths
+            raw_name = attachment.filename
+            safe_name = os.path.basename(raw_name)
+
+            # After sanitizing, join with output directory
+            output_path = os.path.join(output_dir, safe_name)
+
+            # Double-check that the resulting path is still within the intended
+            # output directory. `resolve` will collapse any remaining ".." segments.
+            output_dir_resolved = Path(output_dir).resolve()
+            output_path_resolved = Path(output_path).resolve()
+            if not str(output_path_resolved).startswith(str(output_dir_resolved) + os.sep) and \
+               str(output_path_resolved) != str(output_dir_resolved):
+                # If it ever escapes, skip writing this attachment instead of raising
+                # to keep the API simple. Logically, this should never happen
+                # because we already took basename.
+                continue
+
+            # Write the attachment to disk (safe now)
+            os.makedirs(os.path.dirname(output_path_resolved), exist_ok=True)
+
+            with open(output_path_resolved, 'wb') as f:
                 f.write(attachment.content)
-            
-            extracted_files.append(output_path)
+
+            extracted_files.append(str(output_path_resolved))
         
         return extracted_files
     

@@ -4,8 +4,8 @@ PDF Processor Module
 This module handles PDF document processing including metadata extraction
 and attachment extraction. 
 
-WARNING: This implementation contains a deliberate path traversal vulnerability
-for educational purposes.
+This fixed implementation removes the deliberate path traversal vulnerability
+that existed in the educational version.
 """
 
 import os
@@ -57,86 +57,84 @@ class PDFDocument:
 class PDFProcessor:
     """
     PDF processing service that extracts metadata and attachments.
-    
-    VULNERABILITY: The extract_attachments method does not validate
-    filenames, allowing path traversal attacks.
+
+    This fixed implementation prevents path traversal by sanitizing
+    attachment filenames and ensuring extracted files stay within
+    the configured output directory.
     """
-    
+
     def __init__(self, output_base_dir: str = "output/attachments"):
         self.output_base_dir = output_base_dir
         os.makedirs(output_base_dir, exist_ok=True)
-    
+
     def extract_metadata(self, pdf_doc: PDFDocument) -> Dict[str, Any]:
-        """
-        Extract metadata from PDF document.
-        
-        Args:
-            pdf_doc: PDFDocument instance
-            
-        Returns:
-            Dictionary containing metadata
-        """
+        """Extract metadata from PDF document."""
         return {
             'title': pdf_doc.metadata.get('title', 'Untitled'),
             'author': pdf_doc.metadata.get('author', 'Unknown'),
             'created_date': pdf_doc.metadata.get('created_date', ''),
             'page_count': pdf_doc.metadata.get('page_count', 0)
         }
-    
+
+    def _sanitize_attachment_name(self, filename: str) -> Path:
+        """Return a safe, relative Path for an attachment filename.
+
+        - Normalizes Windows/Posix separators.
+        - Drops any absolute path, drive letter, or '..' traversal.
+        - Falls back to basename if suspicious.
+        """
+        if not filename:
+            return Path("attachment.bin")
+
+        # Normalize separators and strip null bytes
+        cleaned = str(filename).replace("\\", "/").replace("\x00", "")
+        rel_path = Path(cleaned)
+
+        # If absolute, contains drive letter, or has traversal, keep only basename.
+        has_drive = bool(rel_path.drive) or (len(rel_path.parts) > 0 and ":" in rel_path.parts[0])
+        has_traversal = any(part == ".." for part in rel_path.parts)
+
+        if rel_path.is_absolute() or has_drive or has_traversal:
+            rel_path = Path(rel_path.name)
+
+        # Remove empty / current-dir segments.
+        safe_parts = [p for p in rel_path.parts if p not in ("", ".", "/", "\\")]
+        rel_path = Path(*safe_parts) if safe_parts else Path("attachment.bin")
+
+        return rel_path
+
     def extract_attachments(self, pdf_doc: PDFDocument, output_subdir: str = "") -> List[str]:
-        """
-        Extract embedded attachments from PDF document.
-        
-        VULNERABILITY: This method directly uses the filename from the PDF
-        without sanitization, allowing path traversal attacks.
-        
-        Args:
-            pdf_doc: PDFDocument instance
-            output_subdir: Optional subdirectory within base output directory
-            
-        Returns:
-            List of extracted file paths
-        """
-        extracted_files = []
-        
+        """Extract embedded attachments from PDF document safely."""
+        extracted_files: List[str] = []
+
         # Determine output directory
-        if output_subdir:
-            output_dir = os.path.join(self.output_base_dir, output_subdir)
-        else:
-            output_dir = self.output_base_dir
-        
-        os.makedirs(output_dir, exist_ok=True)
-        
+        output_dir = os.path.join(self.output_base_dir, output_subdir) if output_subdir else self.output_base_dir
+        base_dir = Path(output_dir).resolve()
+        os.makedirs(base_dir, exist_ok=True)
+
         for attachment in pdf_doc.attachments:
-            # VULNERABILITY: Direct path join without validation
-            # Allows filenames like "../../../sensitive.txt" to escape the output directory
-            output_path = os.path.join(output_dir, attachment.filename)
-            
-            # Write the attachment to disk
-            # No checks if the path is outside the intended directory!
-            os.makedirs(os.path.dirname(output_path), exist_ok=True)
-            
+            safe_rel = self._sanitize_attachment_name(attachment.filename)
+            output_path = (base_dir / safe_rel).resolve()
+
+            # Final safety check: if something still escaped, force basename.
+            try:
+                output_path.relative_to(base_dir)
+            except ValueError:
+                output_path = (base_dir / safe_rel.name).resolve()
+
+            os.makedirs(output_path.parent, exist_ok=True)
             with open(output_path, 'wb') as f:
                 f.write(attachment.content)
-            
-            extracted_files.append(output_path)
-        
+
+            extracted_files.append(str(output_path))
+
         return extracted_files
-    
+
     def process_document(self, pdf_doc: PDFDocument, doc_id: str) -> Dict[str, Any]:
-        """
-        Process a complete PDF document.
-        
-        Args:
-            pdf_doc: PDFDocument instance
-            doc_id: Unique document identifier
-            
-        Returns:
-            Processing result summary
-        """
+        """Process a complete PDF document."""
         metadata = self.extract_metadata(pdf_doc)
         extracted_files = self.extract_attachments(pdf_doc, output_subdir=doc_id)
-        
+
         return {
             'doc_id': doc_id,
             'metadata': metadata,

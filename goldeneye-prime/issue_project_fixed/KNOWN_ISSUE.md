@@ -2,10 +2,26 @@
 
 ## Issue Summary
 
-**Severity**: 🔴 **CRITICAL**  
-**Category**: Security - Path Traversal (CWE-22)  
-**Component**: `src/pdf_processor.py` - `PDFProcessor.extract_attachments()`  
-**Status**: 🐛 **UNFIXED** (Intentional for demonstration)
+**Severity**: � **RESOLVED** (was 🔴 Critical)  \
+**Category**: Security - Path Traversal (CWE-22)  \
+**Component**: `src/pdf_processor.py` - `PDFProcessor.extract_attachments()`  \
+**Status**: ✅ **FIXED** (see `issue_project_fixed`)
+
+## Patch Summary (Fixed in `issue_project_fixed`)
+
+**Approach implemented**:
+- Introduced `PDFProcessor._sanitize_attachment_path(...)` using `pathlib.Path.resolve()` and `relative_to` checks to guarantee writes remain inside `output_base_dir`.
+- Reject absolute paths, drive-letter segments, and any `..` traversal attempts; normalize Windows and POSIX separators.
+- Gracefully skip unsafe attachments (log-worthy) without halting processing.
+- `DocumentService.get_attachment_path` now reuses the same sanitization logic for consistency.
+
+**Key snippet** (see `src/pdf_processor.py`):
+```python
+safe_output_path = self._sanitize_attachment_path(base_output_path, output_subdir, attachment.filename)
+safe_output_path.parent.mkdir(parents=True, exist_ok=True)
+with open(safe_output_path, 'wb') as f:
+    f.write(attachment.content)
+```
 
 ## Problem Description
 
